@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security &amp; Compliance OSINT Report</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 900px; margin: 40px auto; padding: 0 20px; background: #0f1115; color: #e6e6e6; line-height: 1.5; }
+  h1 { font-size: 1.6rem; margin-bottom: 0.25rem; }
+  .meta { color: #a0a0a0; margin-bottom: 1.5rem; }
+  .section { background: #1b1e24; padding: 18px; border-radius: 8px; margin-bottom: 16px; }
+  h2 { font-size: 1.15rem; margin-top: 0; color: #fff; }
+  .subtitle { color: #a0a0a0; margin-top: -0.5rem; }
+  ul { padding-left: 1.25rem; margin: 0.5rem 0 0 0; }
+  li { margin-bottom: 0.25rem; }
+  pre { background: #0f1115; padding: 14px; border-radius: 6px; overflow: auto; white-space: pre-wrap; font-size: 0.9rem; }
+  .diff { background: #252a33; padding: 12px; border-radius: 6px; margin-top: 0.5rem; }
+  .diff p { margin: 0.25rem 0; }
+  .error { color: #f0ad4e; }
+  .note { color: #999; font-size: 0.85rem; }
+  .footer { margin-top: 24px; padding-top: 12px; border-top: 1px solid #333; color: #777; font-size: 0.85rem; }
+</style>
+</head>
+<body>
+<h1>Security &amp; Compliance OSINT Report</h1>
+<p class="meta">Generated: 2026-08-31T18:00:00 &nbsp;|&nbsp; Scope: target.com (email domain: target.com)</p>
+<section class="section"><h2>1. Subdomain Exposure (Certificate Transparency)</h2><p class="subtitle">Found 0 publicly known hostnames</p><p class="error">could not query crt.sh: The read operation timed out</p><ul><li>none found</li></ul></section><section class="section"><h2>Change since last run</h2></section><section class="section"><h2>2. DNS Exposure</h2><pre>{
+  "A_records": [
+    "151.101.66.187",
+    "151.101.194.187",
+    "151.101.130.187",
+    "151.101.2.187"
+  ],
+  "reverse_dns": "n/a"
+}</pre></section><section class="section"><h2>3. WHOIS Registration Exposure</h2><p class="note">python-whois not installed. Run: pip install python-whois --break-system-packages</p></section><section class="section"><h2>4. Breach Exposure (HaveIBeenPwned)</h2><p class="note">No HIBP_API_KEY set. Get one at https://haveibeenpwned.com/API/Key and set it as an environment variable to enable this panel.</p></section><section class="section"><h2>5. Email Security Posture (SPF / DMARC / DKIM)</h2><pre>{
+  "spf": "present",
+  "dmarc": "present",
+  "dkim_default_selector": "not found (may use a non-default selector)"
+}</pre></section><section class="section"><h2>6. TLS Certificate</h2><pre>{
+  "issuer": {
+    "countryName": "BE",
+    "organizationName": "GlobalSign nv-sa",
+    "commonName": "GlobalSign Atlas R46 OV TLS CA 2026 Q3"
+  },
+  "expires": "Mar 11 12:56:33 2027 GMT",
+  "days_until_expiry": 192,
+  "flag": "ok"
+}</pre></section>
+<p class="footer">All data above comes from public, passive sources only. No active scanning, credential testing, or third-party targeting was performed. This tool should only be run against assets you are authorized to assess.</p>
+</body>
+</html>

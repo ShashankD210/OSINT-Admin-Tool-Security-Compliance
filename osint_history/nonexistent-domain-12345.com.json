@@ -1,0 +1,32 @@
+{
+  "generated": "2026-08-31T17:11:39",
+  "domain": "nonexistent-domain-12345.com",
+  "email_domain": "example.com",
+  "subdomains": [],
+  "dns": {
+    "A_records": [
+      "[error] [Errno -2] Name or service not known"
+    ],
+    "reverse_dns": "n/a"
+  },
+  "whois": {
+    "note": "python-whois not installed. Run: pip install python-whois --break-system-packages"
+  },
+  "breach": {
+    "skipped": "No HIBP_API_KEY set. Get one at https://haveibeenpwned.com/API/Key and set it as an environment variable to enable this panel."
+  },
+  "email_security": {
+    "spf": "not found",
+    "dmarc": "not found",
+    "dkim_default_selector": "not found (may use a non-default selector)"
+  },
+  "tls": {
+    "error": "[Errno -2] Name or service not known"
+  },
+  "diff_since_last_run": {
+    "new": [],
+    "removed": [],
+    "note": "no previous run to compare against"
+  },
+  "subdomains_error": "could not query crt.sh: The read operation timed out"
+}
