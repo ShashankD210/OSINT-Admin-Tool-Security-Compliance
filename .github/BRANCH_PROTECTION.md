@@ -1,33 +1,30 @@
 # Required GitHub branch protection
 
-The repository currently has an active ruleset named **DGTS** targeting all branches (`~ALL`). Its inspected configuration contains only deletion and non-fast-forward protections; it does not require pull requests, reviews, or successful status checks. The GitHub integration used for this change has read-only access to rulesets, and the branch-protection administration endpoint returns HTTP 403, so repository-level enforcement cannot be saved through this connection.
+The active **DGTS** ruleset targets all branches (`~ALL`) but currently contains only deletion and non-fast-forward protections. It does not require pull requests, reviews, or passing status checks. The connected GitHub integration cannot administer rulesets (the branch-protection administration endpoint returns HTTP 403), so these repository settings must be applied by an administrator in GitHub.
 
-Apply the following settings to the existing ruleset (or create a ruleset targeting the default branch, `main`):
+## Recommended rules for `main`
 
-1. Target branch: `main`.
-2. Enforcement: **Active**.
-3. Require a pull request before merging.
-4. Require both status checks:
-   - `Security gate` — the Python 3.9–3.12 test matrix, regular dependency audit, and automatic Pillow-exception watch must pass.
-   - `CodeQL` — GitHub's built-in CodeQL default-setup result. This check should block merging while unresolved alerts cause it to fail.
+1. Keep enforcement **Active** and target only `main` for the required-review and required-check policy.
+2. Require a pull request before merging.
+3. Require at least one approving review; dismiss stale approvals when new commits are pushed. Where available, require approval from someone other than the last pusher.
+4. Require these checks after confirming their exact names in the latest pull-request checks:
+   - `Security gate` — Python 3.9–3.12 tests, dependency audit, and Pillow-exception watch.
+   - `Analyze (python)` and `Analyze (actions)` — the CodeQL default-setup analysis jobs currently reported on the main commit.
 5. Require branches to be up to date before merging.
-6. Keep deletion and non-fast-forward protections enabled.
-7. Require at least one approving review where repository collaboration permits it; dismiss stale approvals when new commits are pushed.
-8. Do not add bypass actors for routine contributors. Keep administrator bypass disabled unless an explicitly documented emergency process requires it.
+6. Preserve deletion and non-fast-forward protections.
+7. Do not add routine bypass actors. Keep administrator bypass disabled unless an explicitly documented emergency process requires it.
+
+A required CodeQL check confirms that analysis ran successfully. **It does not guarantee zero CodeQL alerts and does not automatically fail just because an alert exists.** Review and triage alerts separately in **Security → Code scanning** before merge. If a policy that blocks merges on new/high-severity findings is required, implement and validate a dedicated alert-policy gate; do not assume the built-in analysis status provides that behavior.
 
 ## Apply in GitHub
 
-Open **Settings → Rules → Rulesets → DGTS → Edit rules**. Under **Require status checks to pass**, add the exact check names `Security gate` and `CodeQL`, enable **Require branches to be up to date before merging**, and enable the pull-request review requirement. Then save the ruleset.
+Open **Settings → Rules → Rulesets → DGTS → Edit rules**. Add the pull-request and review requirements, add the exact status-check names shown on a current PR, enable **Require branches to be up to date before merging**, and save.
 
-If the existing ruleset editor does not offer required status checks, create a new active branch ruleset targeting `main` and configure the same controls. Avoid creating a second overlapping ruleset unless necessary.
-
-## Code scanning
-
-GitHub's built-in CodeQL default setup is already enabled for this repository. Its CodeQL check is visible on pull requests and has reported high-severity alerts for this PR. Do not add a second advanced CodeQL workflow unless the default setup is deliberately disabled first; GitHub rejects SARIF uploads when both setups are active. Review the open findings in **Security → Code scanning** before merging, resolve them where practical, and document any accepted residual risk.
+If the existing ruleset editor does not offer required status checks, create an active ruleset targeting `main` and configure the same controls. Avoid overlapping rulesets unless necessary.
 
 ## Verify
 
-After saving, open the ruleset and confirm both `Security gate` and `CodeQL` are listed. Open a test pull request and verify that merging is blocked until it passes. A workflow file alone does not enforce branch protection; this settings change is mandatory.
+After saving, confirm the rules are listed in the ruleset. Open a test pull request and verify that direct pushes are restricted and merging is blocked until the required review and checks pass. A workflow file or this guide alone does not enforce branch protection; the settings change is mandatory.
 
 ## Release policy
 
