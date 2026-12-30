@@ -43,9 +43,9 @@ It only queries public, passive data sources — it does **not** scan, port-prob
 
 ## Security and local data hygiene
 
-- Domain inputs are normalized and validated before lookups; URLs, IP literals, ports, and paths are rejected.
+- Domain inputs are normalized and validated before lookups; URLs, IP literals, ports, and paths are rejected. Certificate Transparency results are filtered to the requested domain and its subdomains.
 - The dashboard binds to `127.0.0.1` only. Scan requests use `X-Dashboard-Token` in a POST request header; tokens are never placed in URLs.
-- Dashboard requests are limited to 10 per client IP per 60 seconds, and JSON scan requests are capped at 4 KiB.
+- Dashboard requests are limited to 10 per client IP per 60 seconds, and JSON scan requests are capped at 4 KiB. External Certificate Transparency and breach API responses have 2 MiB and 5 MiB read limits, respectively.
 - JSON audit events are written to stderr; credentials and request bodies are never logged.
 - This is a single-operator local tool, not a multi-user service. Do not expose it on a shared network. Before multi-user use, add trusted identity, explicit roles, secure sessions, and per-user audit trails.
 - JSON scan history is pruned after 90 days by default. Set `OSINT_HISTORY_RETENTION_DAYS` to change this, or `0` to disable pruning. Back up only to an access-controlled, encrypted location; apply the same retention policy to backups and test restores periodically.
