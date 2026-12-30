@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from osint_admin_tool import RateLimiter, diff_subdomains, prune_history, validate_domain
+from osint_admin_tool import (RateLimiter, diff_subdomains, filter_in_scope_subdomains, prune_history, validate_cron_schedule, validate_domain)
 
 
 class DomainValidationTests(unittest.TestCase):
@@ -50,6 +50,20 @@ class RetentionTests(unittest.TestCase):
             self.assertFalse(os.path.exists(expired))
             self.assertTrue(os.path.exists(recent))
             self.assertTrue(os.path.exists(other))
+
+class CronHintValidationTests(unittest.TestCase):
+    def test_accepts_standard_safe_cron_schedule(self):
+        self.assertEqual(validate_cron_schedule('0 6 * * 1'), '0 6 * * 1')
+
+    def test_rejects_shell_syntax_and_invalid_field_count(self):
+        for schedule in ('0 6 * * 1; touch /tmp/pwned', '0 6 * *', '0 6 * * 1\\nwhoami'):
+            with self.subTest(schedule=schedule), self.assertRaises(ValueError):
+                validate_cron_schedule(schedule)
+
+class CertificateScopeTests(unittest.TestCase):
+    def test_only_keeps_exact_domain_and_subdomains(self):
+        names = ['example.com', 'www.example.com.', 'api.dev.example.com', 'example.com.attacker.test', 'attacker.test', '*.example.com', 'bad..example.com']
+        self.assertEqual(filter_in_scope_subdomains('example.com', names), ['api.dev.example.com', 'example.com', 'www.example.com'])
 
 
 if __name__ == '__main__':
