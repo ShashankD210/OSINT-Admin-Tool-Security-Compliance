@@ -95,5 +95,20 @@ class DashboardHTTPTests(unittest.TestCase):
         build.assert_called_once_with("example.com", "")
 
 
+    def test_scan_rejects_url_as_domain_before_external_lookups(self):
+        payload = json.dumps({"domain": "https://example.com", "email_domain": ""})
+        with mock.patch("osint_admin_tool.get_subdomains") as lookup:
+            status, _, body = self.request(
+                "POST", "/scan", body=payload,
+                headers={
+                    "Content-Type": "application/json",
+                    "X-Dashboard-Token": self.token,
+                },
+            )
+        self.assertEqual(status, 400)
+        self.assertIn(b"valid fully qualified domain", body)
+        lookup.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
