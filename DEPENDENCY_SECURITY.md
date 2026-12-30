@@ -14,7 +14,7 @@ The regular CI audit currently ignores only `CVE-2026-137940`, a Pillow ImageMat
 
 ## Static analysis
 
-The CodeQL workflow analyzes Python with the `security-extended` query suite on pushes, pull requests, weekly schedule, and manual dispatch. Its action references are pinned to full commit SHAs. Review and triage CodeQL findings before merging.
+GitHub's built-in CodeQL default setup is already enabled and is producing CodeQL check results for pull requests. Do not add a second advanced CodeQL workflow while default setup is enabled: GitHub rejects SARIF uploads from the advanced workflow in that configuration. Review and triage CodeQL findings before merging; the current pull request scan has reported four high-severity alerts. Review them under **Security → Code scanning** and resolve or document each finding. If the repository later switches from default to advanced setup, disable default setup first and pin all action references to full commit SHAs.
 
 ## CI supply-chain controls
 
