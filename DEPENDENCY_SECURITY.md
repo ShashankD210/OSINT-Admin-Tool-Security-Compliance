@@ -6,9 +6,10 @@ The regular CI dependency audit covers the optional runtime packages in `require
 
 The regular CI audit currently ignores only `CVE-2026-137940`, a Pillow ImageMath integer-division/modulo advisory pulled in transitively by ReportLab. The application does not import Pillow or invoke ImageMath; PDF export uses ReportLab's document-generation API. This is a narrowly scoped, temporary exception, not a declaration that the dependency is safe.
 
-- Re-check the upstream advisory and affected/fixed version range before every release.
+- Re-check the upstream advisory and affected/fixed version range before every release. The upstream GitHub Advisory Database currently lists **no patched PyPI versions** for this CVE; do not infer that a downstream Linux distribution backport is a safe PyPI release. [GitHub advisory](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9).
 - Do not guess at a fixed version based on an unverified third-party claim. Confirm the fix in the upstream Pillow security advisory or release notes and verify the resolved dependency tree.
 - Remove `--ignore-vuln CVE-2026-137940` from `.github/workflows/security.yml` as soon as a verified safe dependency resolution is available.
+- The regular **Security checks** workflow now runs a Pillow-exception watch on every push, pull request, and weekly schedule. It inspects pip-audit JSON and fails closed if the CVE is no longer reported, if pip-audit reports any fixed version, or if the audit output cannot be parsed. This forces removal of the exception as soon as the advisory is fixed or no longer applies. The normal `Security gate` includes this watch.
 - The **Release dependency security gate** runs `pip-audit --strict -r requirements-optional.txt` with no ignored advisories. Run it manually against the release candidate before publishing. It will intentionally fail while the unresolved advisory remains, preventing a clean pre-release sign-off.
 - If the application ever begins processing untrusted images through Pillow, reassess this exception immediately and do not rely on the current non-use rationale.
 
