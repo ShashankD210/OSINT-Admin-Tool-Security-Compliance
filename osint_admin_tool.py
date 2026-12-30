@@ -91,6 +91,7 @@ MAX_REQUEST_BODY_BYTES = 4096
 RATE_LIMIT_REQUESTS = 10
 RATE_LIMIT_WINDOW_SECONDS = 60
 HISTORY_RETENTION_DAYS = int(os.environ.get("OSINT_HISTORY_RETENTION_DAYS", "90"))
+logging.basicConfig(level=logging.INFO, format="%(message)s")
 AUDIT_LOGGER = logging.getLogger("osint.audit")
 AUDIT_LOGGER.setLevel(logging.INFO)
 
