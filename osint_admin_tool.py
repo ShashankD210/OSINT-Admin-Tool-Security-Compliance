@@ -792,9 +792,9 @@ def main():
         cmd = (schedule + " cd " + out_dir + " && python3 " + script_path + " scan "
                + "--domain " + shlex.quote(domain) + " --email-domain " + shlex.quote(email_domain) + " "
                + "--out " + output_path)
-        print("Add this line via `crontab -e` for recurring scans:\\n")
+        print("Add this line via `crontab -e` for recurring scans:\n")
         print(cmd)
-        print("\\nEach run prints the report to terminal and writes Markdown, JSON, and HTML files. "
+        print("\nEach run prints the report to terminal and writes Markdown, JSON, and HTML files. "
               "Scans are auto-diffed against the previous one for that domain (stored in ./osint_history/), "
               "so the report flags new/removed subdomains.")
 
