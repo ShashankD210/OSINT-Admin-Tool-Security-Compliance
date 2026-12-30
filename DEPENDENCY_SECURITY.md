@@ -2,6 +2,10 @@
 
 The regular CI dependency audit covers the optional runtime packages in `requirements-optional.txt` and their transitive dependencies. Dependabot checks GitHub Actions and Python dependencies weekly. Review updates and merge only after CI passes and the resulting dependency tree has been assessed.
 
+## dnspython interpreter compatibility
+
+The project currently declares Python 3.9+ support and tests Python 3.9–3.12. Do not raise the dependency floor to `dnspython>=2.9.2`: upstream PyPI metadata for 2.9.2 requires Python 3.11 or newer, which would make the optional dependency set uninstallable on Python 3.9 and 3.10. The requirements floor is therefore `dnspython>=2.7.0`, which is compatible with Python 3.9. Pip resolves the newest release whose upstream `Requires-Python` metadata matches the active interpreter (2.7.x on Python 3.9, 2.8.x on Python 3.10, and 2.9.2+ on Python 3.11+). Revisit this floor when the project's supported Python matrix changes. Sources: [dnspython 2.7.0 on PyPI](https://pypi.org/project/dnspython/2.7.0/) and [dnspython 2.9.2 on PyPI](https://pypi.org/project/dnspython/2.9.2/).
+
 ## Temporary Pillow advisory exception
 
 The regular CI audit currently ignores only `CVE-2026-137940`, a Pillow ImageMath integer-division/modulo advisory pulled in transitively by ReportLab. The application does not import Pillow or invoke ImageMath; PDF export uses ReportLab's document-generation API. This is a narrowly scoped, temporary exception, not a declaration that the dependency is safe.
