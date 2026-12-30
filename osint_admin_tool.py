@@ -50,7 +50,7 @@ CLI:
 
 Local web dashboard (protected by a token):
     python3 osint_admin_tool.py serve
-    then open http://127.0.0.1:8787?token=<printed on startup, or set DASHBOARD_TOKEN env var>
+    then open http://127.0.0.1:8787 and enter the startup token in the page
 
 Recurring scans:
     python3 osint_admin_tool.py cron-hint --domain example.com
@@ -73,6 +73,7 @@ import os
 import re
 import hmac
 import secrets
+import shlex
 import threading
 import time
 import socket
@@ -90,7 +91,18 @@ HISTORY_DIR = "osint_history"
 MAX_REQUEST_BODY_BYTES = 4096
 RATE_LIMIT_REQUESTS = 10
 RATE_LIMIT_WINDOW_SECONDS = 60
-HISTORY_RETENTION_DAYS = int(os.environ.get("OSINT_HISTORY_RETENTION_DAYS", "90"))
+def _configured_retention_days() -> int:
+    try:
+        value = int(os.environ.get('OSINT_HISTORY_RETENTION_DAYS', '90'))
+        if value < 0: raise ValueError
+        return value
+    except (TypeError, ValueError):
+        logging.warning('Invalid OSINT_HISTORY_RETENTION_DAYS; using the 90-day default.')
+        return 90
+
+HISTORY_RETENTION_DAYS = _configured_retention_days()
+MAX_CT_RESPONSE_BYTES = 2 * 1024 * 1024
+MAX_HIBP_RESPONSE_BYTES = 5 * 1024 * 1024
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 AUDIT_LOGGER = logging.getLogger("osint.audit")
 AUDIT_LOGGER.setLevel(logging.INFO)
@@ -144,6 +156,25 @@ def validate_domain(domain: str) -> str:
     return value
 
 
+def validate_cron_schedule(schedule: str) -> str:
+    """Accept a conservative five-field cron expression with no shell syntax."""
+    fields = (schedule or '').split()
+    if len(fields) != 5 or any(not re.fullmatch(r'[0-9*/,-]+', field) for field in fields):
+        raise ValueError('Schedule must contain five cron fields using only digits, *, /, commas, and hyphens.')
+    return ' '.join(fields)
+
+def filter_in_scope_subdomains(domain: str, names: list) -> list:
+    """Keep only valid hostnames equal to or beneath the requested domain."""
+    base = validate_domain(domain)
+    scoped = set()
+    for raw_name in names:
+        candidate = str(raw_name).strip().lower().rstrip('.')
+        if not candidate or '*' in candidate: continue
+        try: hostname = validate_domain(candidate)
+        except ValueError: continue
+        if hostname == base or hostname.endswith('.' + base): scoped.add(hostname)
+    return sorted(scoped)
+
 # ----------------------------------------------------------------------
 # Module 1: Subdomain exposure via Certificate Transparency (crt.sh)
 # ----------------------------------------------------------------------
@@ -155,14 +186,16 @@ def get_subdomains(domain: str) -> dict:
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "osint-admin-tool/1.0"})
         with urllib.request.urlopen(req, timeout=15) as resp:
-            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
-        names = set()
+            raw = resp.read(MAX_CT_RESPONSE_BYTES + 1)
+        if len(raw) > MAX_CT_RESPONSE_BYTES:
+            raise ValueError("Certificate Transparency response exceeded the 2 MiB safety limit.")
+        data = json.loads(raw.decode("utf-8"))
+        if not isinstance(data, list):
+            raise ValueError("Unexpected Certificate Transparency response format.")
+        names = []
         for entry in data:
-            for n in entry.get("name_value", "").split("\n"):
-                n = n.strip().lower()
-                if n and "*" not in n:
-                    names.add(n)
-        return {"subdomains": sorted(names)}
+            if isinstance(entry, dict): names.extend(str(entry.get("name_value", "")).split("\n"))
+        return {"subdomains": filter_in_scope_subdomains(domain, names)}
     except Exception as e:
         return {"subdomains": [], "error": f"could not query crt.sh: {e}"}
 
@@ -217,7 +250,10 @@ def get_breach_info(email_domain: str) -> dict:
     })
     try:
         with urllib.request.urlopen(req, timeout=15) as resp:
-            return json.loads(resp.read().decode("utf-8"))
+            raw = resp.read(MAX_HIBP_RESPONSE_BYTES + 1)
+        if len(raw) > MAX_HIBP_RESPONSE_BYTES:
+            return {"error": "Have I Been Pwned response exceeded the 5 MiB safety limit."}
+        return json.loads(raw.decode("utf-8"))
     except urllib.error.HTTPError as e:
         if e.code == 404:
             return {"result": "No breached accounts found for this domain."}
