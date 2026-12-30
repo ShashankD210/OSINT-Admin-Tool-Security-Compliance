@@ -44,3 +44,20 @@ jobs:
         run: python -m pip install --upgrade pip pip-audit
       - name: Audit optional runtime dependencies
         run: pip-audit --strict --ignore-vuln CVE-2026-137940 -r requirements-optional.txt
+
+  security-gate:
+    name: Security gate
+    needs: [tests, dependency-audit]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require unit tests and dependency audit to pass
+        env:
+          TESTS_RESULT: ${{ needs.tests.result }}
+          DEPENDENCY_AUDIT_RESULT: ${{ needs.dependency-audit.result }}
+        run: |
+          if [ "$TESTS_RESULT" != "success" ] || [ "$DEPENDENCY_AUDIT_RESULT" != "success" ]; then
+            echo "Security checks failed: tests=$TESTS_RESULT dependency-audit=$DEPENDENCY_AUDIT_RESULT"
+            exit 1
+          fi
+          echo "All required security checks passed."
