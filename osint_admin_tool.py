@@ -779,14 +779,22 @@ def main():
         serve(args.port)
 
     elif args.command == "cron-hint":
-        script_path = os.path.abspath(__file__)
-        out_dir = os.path.abspath(".")
-        cmd = (f'{args.schedule} cd {out_dir} && python3 {script_path} scan '
-               f'--domain {args.domain} --email-domain {args.email_domain or args.domain} '
-               f'--out reports/{args.domain}-$(date +\\%Y\\%m\\%d).md')
-        print("Add this line via `crontab -e` for recurring scans:\n")
+        try:
+            domain = validate_domain(args.domain)
+            email_domain = validate_domain(args.email_domain) if args.email_domain else domain
+            schedule = validate_cron_schedule(args.schedule)
+        except ValueError as exc:
+            parser.error(str(exc))
+        script_path = shlex.quote(os.path.abspath(__file__))
+        out_dir = shlex.quote(os.path.abspath("."))
+        # Date expansion is intentional; domain and email_domain are validated.
+        output_path = "reports/" + domain + "-$(date +\\%Y\\%m\\%d).md"
+        cmd = (schedule + " cd " + out_dir + " && python3 " + script_path + " scan "
+               + "--domain " + shlex.quote(domain) + " --email-domain " + shlex.quote(email_domain) + " "
+               + "--out " + output_path)
+        print("Add this line via `crontab -e` for recurring scans:\\n")
         print(cmd)
-        print("\nEach run prints the report to terminal and writes Markdown, JSON, and HTML files. "
+        print("\\nEach run prints the report to terminal and writes Markdown, JSON, and HTML files. "
               "Scans are auto-diffed against the previous one for that domain (stored in ./osint_history/), "
               "so the report flags new/removed subdomains.")
 
