@@ -39,11 +39,16 @@ It only queries public, passive data sources — it does **not** scan, port-prob
 |----------|---------|
 | `HIBP_API_KEY` | Enables the Have I Been Pwned breach panel. Get a key at https://haveibeenpwned.com/API/Key |
 | `DASHBOARD_TOKEN` | Fixed token for the local web dashboard. If unset, a random token is generated on each `serve` run |
+| `OSINT_HISTORY_RETENTION_DAYS` | Number of days to retain local JSON scan history (default: `90`; `0` disables automatic pruning) |
 
 ## Security and local data hygiene
 
 - Domain inputs are normalized and validated before lookups; URLs, IP literals, ports, and paths are rejected.
-- The dashboard binds to `127.0.0.1` only. Do not expose it through an unauthenticated reverse proxy.
+- The dashboard binds to `127.0.0.1` only. Scan requests use `X-Dashboard-Token` in a POST request header; tokens are never placed in URLs.
+- Dashboard requests are limited to 10 per client IP per 60 seconds, and JSON scan requests are capped at 4 KiB.
+- JSON audit events are written to stderr; credentials and request bodies are never logged.
+- This is a single-operator local tool, not a multi-user service. Do not expose it on a shared network. Before multi-user use, add trusted identity, explicit roles, secure sessions, and per-user audit trails.
+- JSON scan history is pruned after 90 days by default. Set `OSINT_HISTORY_RETENTION_DAYS` to change this, or `0` to disable pruning. Back up only to an access-controlled, encrypted location; apply the same retention policy to backups and test restores periodically.
 - Scan reports and history can contain sensitive asset inventory. Keep them out of source control and protect local backups.
 - Generated reports, scan history, Python bytecode, and local environment files are excluded by `.gitignore`.
 
@@ -102,7 +107,7 @@ python3 osint_admin_tool.py serve
 Then open:
 
 ```
-http://127.0.0.1:8787?token=<printed-on-startup-or-set-via-DASHBOARD_TOKEN>
+http://127.0.0.1:8787
 ```
 
 ### Recurring scans (cron)
