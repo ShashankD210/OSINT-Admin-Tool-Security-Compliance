@@ -8,11 +8,12 @@ on:
     - cron: "23 5 * * 1"
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   tests:
+    permissions:
+      contents: read
     name: Unit tests (Python ${{ matrix.python-version }})
     runs-on: ubuntu-24.04
     strategy:
@@ -30,6 +31,8 @@ jobs:
         run: python -m unittest discover -s tests -v
 
   dependency-audit:
+    permissions:
+      contents: read
     name: Dependency vulnerability audit
     runs-on: ubuntu-24.04
     steps:
