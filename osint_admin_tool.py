@@ -68,10 +68,13 @@ import argparse
 import datetime
 import http.server
 import json
+import logging
 import os
 import re
 import hmac
 import secrets
+import threading
+import time
 import socket
 import socketserver
 import ssl
@@ -84,6 +87,45 @@ from typing import Optional
 HIBP_API_KEY_ENV = "HIBP_API_KEY"
 DASHBOARD_TOKEN_ENV = "DASHBOARD_TOKEN"
 HISTORY_DIR = "osint_history"
+MAX_REQUEST_BODY_BYTES = 4096
+RATE_LIMIT_REQUESTS = 10
+RATE_LIMIT_WINDOW_SECONDS = 60
+HISTORY_RETENTION_DAYS = int(os.environ.get("OSINT_HISTORY_RETENTION_DAYS", "90"))
+AUDIT_LOGGER = logging.getLogger("osint.audit")
+AUDIT_LOGGER.setLevel(logging.INFO)
+
+
+def audit_event(action: str, outcome: str, client_ip: str, **details):
+    event = {"timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(), "action": action, "outcome": outcome, "client_ip": client_ip}
+    event.update(details)
+    AUDIT_LOGGER.info(json.dumps(event, sort_keys=True))
+
+
+class RateLimiter:
+    def __init__(self, limit: int = RATE_LIMIT_REQUESTS, window: int = RATE_LIMIT_WINDOW_SECONDS):
+        self.limit, self.window, self._events, self._lock = limit, window, {}, threading.Lock()
+
+    def allow(self, key: str, now: Optional[float] = None) -> bool:
+        current = time.monotonic() if now is None else now
+        with self._lock:
+            recent = [stamp for stamp in self._events.get(key, []) if current - stamp < self.window]
+            allowed = len(recent) < self.limit
+            if allowed: recent.append(current)
+            self._events[key] = recent
+            return allowed
+
+
+def prune_history(retention_days: int = HISTORY_RETENTION_DAYS, now: Optional[float] = None) -> int:
+    if retention_days <= 0 or not os.path.isdir(HISTORY_DIR): return 0
+    cutoff = (time.time() if now is None else now) - retention_days * 86400
+    removed = 0
+    for entry in os.scandir(HISTORY_DIR):
+        if entry.is_file(follow_symlinks=False) and entry.name.endswith(".json"):
+            try:
+                if entry.stat(follow_symlinks=False).st_mtime < cutoff:
+                    os.unlink(entry.path); removed += 1
+            except FileNotFoundError: continue
+    return removed
 
 
 def validate_domain(domain: str) -> str:
@@ -282,6 +324,7 @@ def load_previous_run(domain: str) -> Optional[dict]:
 def save_run(domain: str, data: dict):
     with open(_history_path(domain), "w") as f:
         json.dump(data, f, indent=2, default=str)
+    prune_history()
 
 
 def diff_subdomains(previous: Optional[dict], current_subs: list) -> dict:
@@ -553,96 +596,84 @@ def render_pdf(data: dict, out_path: str):
 # Local web dashboard
 # ----------------------------------------------------------------------
 DASHBOARD_HTML = """<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>OSINT Admin Dashboard</title>
-<style>
-body{font-family:system-ui,sans-serif;max-width:820px;margin:40px auto;padding:0 20px;background:#0f1115;color:#e6e6e6}
-h1{font-size:1.4rem} label{display:block;margin-top:12px;font-size:.9rem;color:#a0a0a0}
-input{width:100%;padding:8px;margin-top:4px;background:#1b1e24;border:1px solid #333;color:#eee;border-radius:6px}
-button{margin-top:18px;padding:10px 18px;background:#4f7cff;color:white;border:none;border-radius:6px;cursor:pointer}
-pre{background:#1b1e24;padding:14px;border-radius:8px;overflow:auto;white-space:pre-wrap}
-.note{font-size:.8rem;color:#999;margin-top:20px;border-top:1px solid #333;padding-top:10px}
-</style></head><body>
-<h1>OSINT Admin Dashboard — Security &amp; Compliance</h1>
-<p style="color:#f0ad4e">Only run this against domains/assets you own or are authorized to assess.</p>
-<label>Domain (attack surface / DNS / WHOIS)</label>
-<input id="domain" placeholder="example.com">
-<label>Corporate email domain (breach check, optional — needs HIBP_API_KEY set on server)</label>
-<input id="email_domain" placeholder="example.com">
-<button onclick="run()">Run Scan</button>
-<pre id="out">Results will appear here...</pre>
-<div class="note">Data sources: crt.sh (certificate transparency), public DNS, WHOIS, SPF/DMARC/DKIM records, TLS certificate, HaveIBeenPwned (optional, requires your own API key). Each scan is saved locally and diffed against the previous run for the same domain.</div>
-<script>
-const TOKEN = "__TOKEN__";
-async function run(){
-  const domain = document.getElementById('domain').value.trim();
-  const email_domain = document.getElementById('email_domain').value.trim();
-  document.getElementById('out').textContent = 'Running...';
-  const res = await fetch('/scan?domain='+encodeURIComponent(domain)+'&email_domain='+encodeURIComponent(email_domain)+'&token='+encodeURIComponent(TOKEN));
-  const text = await res.text();
-  document.getElementById('out').textContent = text;
-}
-</script>
-</body></html>
-"""
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>OSINT Admin Dashboard</title>
+<style>body{font-family:system-ui,sans-serif;max-width:820px;margin:40px auto;padding:0 20px;background:#0f1115;color:#e6e6e6}h1{font-size:1.4rem}label{display:block;margin-top:12px;font-size:.9rem;color:#a0a0a0}input{box-sizing:border-box;width:100%;padding:8px;margin-top:4px;background:#1b1e24;border:1px solid #333;color:#eee;border-radius:6px}button{margin-top:18px;padding:10px 18px;background:#4f7cff;color:white;border:none;border-radius:6px;cursor:pointer}pre{background:#1b1e24;padding:14px;border-radius:8px;overflow:auto;white-space:pre-wrap}.note{font-size:.8rem;color:#999;margin-top:20px;border-top:1px solid #333;padding-top:10px}</style></head><body>
+<h1>OSINT Admin Dashboard — Security &amp; Compliance</h1><p style="color:#f0ad4e">Only run this against domains/assets you own or are authorized to assess.</p>
+<label>Dashboard access token</label><input id="token" type="password" autocomplete="current-password">
+<label>Domain (attack surface / DNS / WHOIS)</label><input id="domain" placeholder="example.com">
+<label>Corporate email domain (breach check, optional — needs HIBP_API_KEY set on server)</label><input id="email_domain" placeholder="example.com">
+<button onclick="run()">Run Scan</button><pre id="out">Results will appear here...</pre>
+<div class="note">Data sources: crt.sh, public DNS, WHOIS, SPF/DMARC/DKIM, TLS, and optional HaveIBeenPwned. Scan history is retained locally for the configured retention period.</div>
+<script>async function run(){const token=document.getElementById("token").value;const domain=document.getElementById("domain").value.trim();const email_domain=document.getElementById("email_domain").value.trim();const out=document.getElementById("out");out.textContent="Running...";try{const res=await fetch("/scan",{method:"POST",headers:{"Content-Type":"application/json","X-Dashboard-Token":token},body:JSON.stringify({domain,email_domain})});out.textContent=await res.text();}catch(error){out.textContent="Request failed. Check the local server and try again.";}}</script></body></html>"""
 
 
 def make_handler(token: str):
+    limiter = RateLimiter()
     class Handler(http.server.BaseHTTPRequestHandler):
-        def _check_token(self, qs) -> bool:
-            return hmac.compare_digest(qs.get("token", [""])[0], token)
-
+        def _security_headers(self):
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('Referrer-Policy', 'no-referrer')
+            self.send_header('X-Content-Type-Options', 'nosniff')
+            self.send_header('X-Frame-Options', 'DENY')
+        def _respond(self, status: int, body: str, content_type: str = 'text/plain; charset=utf-8'):
+            encoded = body.encode('utf-8')
+            self.send_response(status)
+            self.send_header('Content-Type', content_type)
+            self.send_header('Content-Length', str(len(encoded)))
+            self._security_headers()
+            self.end_headers()
+            self.wfile.write(encoded)
+        def _rate_limit_ok(self) -> bool:
+            if limiter.allow(self.client_address[0]): return True
+            audit_event('http_request', 'rate_limited', self.client_address[0], path=self.path.split('?', 1)[0])
+            self._respond(429, 'Rate limit exceeded. Try again shortly.'); return False
         def do_GET(self):
-            parsed = urllib.parse.urlparse(self.path)
-            qs = urllib.parse.parse_qs(parsed.query)
-
-            if not self._check_token(qs):
-                self.send_response(401)
-                self.send_header("Content-Type", "text/plain; charset=utf-8")
-                self.end_headers()
-                self.wfile.write(b"Missing or invalid token.")
-                return
-
-            if parsed.path == "/":
-                self.send_response(200)
-                self.send_header("Content-Type", "text/html; charset=utf-8")
-                self.send_header("Cache-Control", "no-store")
-                self.send_header("Referrer-Policy", "no-referrer")
-                self.send_header("X-Content-Type-Options", "nosniff")
-                self.end_headers()
-                self.wfile.write(DASHBOARD_HTML.replace("__TOKEN__", token).encode("utf-8"))
-            elif parsed.path == "/scan":
-                domain = qs.get("domain", [""])[0]
-                email_domain = qs.get("email_domain", [""])[0]
-                try:
-                    data = build_report_data(domain, email_domain)
-                    report = render_markdown(data)
-                    status = 200
-                except ValueError as exc:
-                    report = str(exc)
-                    status = 400
-                self.send_response(status)
-                self.send_header("Content-Type", "text/plain; charset=utf-8")
-                self.send_header("Cache-Control", "no-store")
-                self.send_header("X-Content-Type-Options", "nosniff")
-                self.end_headers()
-                self.wfile.write(report.encode("utf-8"))
-            else:
-                self.send_response(404)
-                self.end_headers()
-
-        def log_message(self, format, *args):
-            pass  # quiet logging
-
+            if not self._rate_limit_ok(): return
+            if self.path != '/': self._respond(404, 'Not found.'); return
+            audit_event('dashboard_view', 'success', self.client_address[0])
+            self._respond(200, DASHBOARD_HTML, 'text/html; charset=utf-8')
+        def do_POST(self):
+            if not self._rate_limit_ok(): return
+            if self.path != '/scan': self._respond(404, 'Not found.'); return
+            supplied = self.headers.get('X-Dashboard-Token', '')
+            if not hmac.compare_digest(supplied, token):
+                audit_event('scan_request', 'unauthorized', self.client_address[0])
+                self._respond(401, 'Missing or invalid dashboard token.'); return
+            try: length = int(self.headers.get('Content-Length', '-1'))
+            except ValueError: length = -1
+            if length < 0: self._respond(411, 'A valid Content-Length header is required.'); return
+            if length > MAX_REQUEST_BODY_BYTES:
+                audit_event('scan_request', 'rejected_oversize', self.client_address[0], content_length=length)
+                self._respond(413, 'Request body too large.'); return
+            if self.headers.get_content_type() != 'application/json': self._respond(415, 'Content-Type must be application/json.'); return
+            try:
+                payload = json.loads(self.rfile.read(length).decode('utf-8'))
+                if not isinstance(payload, dict): raise ValueError('JSON body must be an object.')
+                domain, email_domain = payload.get('domain', ''), payload.get('email_domain', '')
+                if not isinstance(domain, str) or not isinstance(email_domain, str): raise ValueError('Domain fields must be strings.')
+                data = build_report_data(domain, email_domain)
+                report = render_markdown(data)
+            except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+                audit_event('scan_request', 'invalid_input', self.client_address[0])
+                self._respond(400, str(exc)); return
+            except Exception:
+                audit_event('scan_request', 'error', self.client_address[0])
+                self._respond(500, 'Scan failed. See server logs for details.'); return
+            audit_event('scan_request', 'success', self.client_address[0], domain=validate_domain(domain) if domain else '')
+            self._respond(200, report)
+        def log_message(self, format, *args): return
     return Handler
 
 
 def serve(port: int = 8787):
-    class ReusableTCPServer(socketserver.TCPServer):
+    class ReusableTCPServer(socketserver.ThreadingTCPServer):
         allow_reuse_address = True
+        daemon_threads = True
 
     token = os.environ.get(DASHBOARD_TOKEN_ENV) or secrets.token_urlsafe(16)
     with ReusableTCPServer(("127.0.0.1", port), make_handler(token)) as httpd:
-        print(f"OSINT admin dashboard running at http://127.0.0.1:{port}?token={token}")
+        print(f"OSINT admin dashboard running at http://127.0.0.1:{port}")
+        print(f"Dashboard token (enter in the page; never put it in a URL): {token}")
         if not os.environ.get(DASHBOARD_TOKEN_ENV):
             print(f"(Tip: set {DASHBOARD_TOKEN_ENV} env var to use a fixed token instead of a random one each run.)")
         print("Press Ctrl+C to stop.")
