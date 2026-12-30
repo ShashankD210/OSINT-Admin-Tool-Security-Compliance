@@ -19,7 +19,7 @@ The regular CI audit currently ignores only `CVE-2026-137940`, a Pillow ImageMat
 
 ## Static analysis
 
-GitHub's built-in CodeQL default setup is enabled. The latest observed `main` run for commit `079c294e1233b9d709524ae0b2c17f70f66a0d8a` was still in progress at the time of this update; check the commit's status checks for its final result. Earlier successful CodeQL analyses confirm that scanning completed, but they **do not mean there are zero alerts** and should not be treated as an alert-free security gate.
+GitHub's built-in CodeQL default setup is enabled. As of 2026-12-30, the latest observed `main` commit is `bf8bf1fe7bda8cb16cb8b44a2281ab6450c4ae05`; both CodeQL checks (`Analyze (python)` and `Analyze (actions)`) completed successfully for that commit. A successful analysis confirms that scanning completed, but it **does not mean there are zero alerts** and should not be treated as an alert-free security gate. Recheck the latest commit's checks after future changes.
 
 An earlier scan reported three high-severity alerts. Their current open/closed state could not be independently verified through the available GitHub integration. Review each finding in **Security → Code scanning**, resolve it where practical, or document an explicit risk acceptance with an owner and review date. Do not infer that an alert is fixed solely because a later scan succeeded.
 
