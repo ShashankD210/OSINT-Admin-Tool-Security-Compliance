@@ -1,6 +1,6 @@
 # Required GitHub branch protection
 
-The repository currently has an active ruleset named **DGTS**. Its inspected configuration prevents branch deletion and non-fast-forward updates, but it does not require successful status checks. The GitHub integration used for this change has read-only access to rulesets and cannot update repository administration settings.
+The repository currently has an active ruleset named **DGTS** targeting all branches (`~ALL`). Its inspected configuration contains only deletion and non-fast-forward protections; it does not require pull requests, reviews, or successful status checks. The GitHub integration used for this change has read-only access to rulesets, and the branch-protection administration endpoint returns HTTP 403, so repository-level enforcement cannot be saved through this connection.
 
 Apply the following settings to the existing ruleset (or create a ruleset targeting the default branch, `main`):
 
