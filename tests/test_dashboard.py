@@ -1,4 +1,5 @@
 import http.client
+import ipaddress
 import json
 import threading
 import unittest
@@ -27,6 +28,9 @@ class DashboardHTTPTests(unittest.TestCase):
         response = self.connection.getresponse()
         result = (response.status, response.getheaders(), response.read())
         return result
+
+    def test_dashboard_bind_host_is_loopback_only(self):
+        self.assertTrue(ipaddress.ip_address(app.DASHBOARD_BIND_HOST).is_loopback)
 
     def test_dashboard_page_sets_security_headers(self):
         status, headers, body = self.request("GET", "/")
