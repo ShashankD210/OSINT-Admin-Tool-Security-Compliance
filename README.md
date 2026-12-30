@@ -110,6 +110,8 @@ Then open:
 http://127.0.0.1:8787
 ```
 
+Paste the token printed by the server into the dashboard password field. It is sent only in the `X-Dashboard-Token` request header.
+
 ### Recurring scans (cron)
 
 Print a ready-to-use cron line:
