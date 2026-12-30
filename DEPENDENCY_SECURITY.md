@@ -1,8 +1,20 @@
 # Dependency security notes
 
-The CI dependency audit covers the optional runtime packages in `requirements-optional.txt` and their transitive dependencies. Dependabot is configured to check GitHub Actions and Python dependencies weekly and open bounded update pull requests. Review and merge updates only after CI passes and the resulting dependency tree has been assessed.
+The regular CI dependency audit covers the optional runtime packages in `requirements-optional.txt` and their transitive dependencies. Dependabot checks GitHub Actions and Python dependencies weekly. Review updates and merge only after CI passes and the resulting dependency tree has been assessed.
 
-The current audit exception is limited to `CVE-2026-137940` in Pillow, pulled in transitively by ReportLab. The project does not import Pillow or invoke ImageMath; its PDF export uses ReportLab's document-generation API. CI suppresses only this advisory while continuing to fail on other known vulnerabilities. Keep this exception temporary: verify the current upstream advisory and fixed-version status before each release, remove the ignore as soon as a safe dependency resolution is available, and reassess immediately if the application starts processing untrusted images through Pillow.
+## Temporary Pillow advisory exception
+
+The regular CI audit currently ignores only `CVE-2026-137940`, a Pillow ImageMath integer-division/modulo advisory pulled in transitively by ReportLab. The application does not import Pillow or invoke ImageMath; PDF export uses ReportLab's document-generation API. This is a narrowly scoped, temporary exception, not a declaration that the dependency is safe.
+
+- Re-check the upstream advisory and affected/fixed version range before every release.
+- Do not guess at a fixed version based on an unverified third-party claim. Confirm the fix in the upstream Pillow security advisory or release notes and verify the resolved dependency tree.
+- Remove `--ignore-vuln CVE-2026-137940` from `.github/workflows/security.yml` as soon as a verified safe dependency resolution is available.
+- The **Release dependency security gate** runs `pip-audit --strict -r requirements-optional.txt` with no ignored advisories. Run it manually against the release candidate before publishing. It will intentionally fail while the unresolved advisory remains, preventing a clean pre-release sign-off.
+- If the application ever begins processing untrusted images through Pillow, reassess this exception immediately and do not rely on the current non-use rationale.
+
+## Static analysis
+
+The CodeQL workflow analyzes Python with the `security-extended` query suite on pushes, pull requests, weekly schedule, and manual dispatch. Its action references are pinned to full commit SHAs. Review and triage CodeQL findings before merging.
 
 ## CI supply-chain controls
 
@@ -10,8 +22,12 @@ GitHub Actions are pinned to full commit SHAs rather than mutable major-version 
 
 ## Workflow token permissions
 
-The security workflow denies all `GITHUB_TOKEN` permissions by default and grants `contents: read` only to jobs that check out repository content. Keep future jobs permission-free unless a documented task requires a specific additional permission; grant that permission only to the job that needs it.
+The security workflow denies all `GITHUB_TOKEN` permissions by default and grants `contents: read` only to jobs that check out repository content. CodeQL receives only the read permissions it needs plus `security-events: write` to publish analysis results. Keep future jobs permission-free unless a documented task requires a specific additional permission.
+
+## Dashboard exposure boundary
+
+The dashboard bind address is the fixed loopback address `127.0.0.1`; the application exposes no host-binding override. It is a single-operator local service protected by a token, not an identity-aware multi-user application. Do not expose it through a reverse proxy, tunnel, container port mapping, or shared network. A network deployment requires a separate design with a trusted identity provider, per-user authorization/RBAC, secure sessions, CSRF defenses, TLS termination, and attributable audit logs.
 
 ## Dashboard security validation
 
-The test suite includes HTTP-level checks for authentication, request content type and size, malformed JSON handling, successful authenticated scans, and browser-facing security headers. These tests stub the scan implementation so CI does not contact external OSINT services or write real target data.
+The HTTP-level test suite covers authentication, request content type and size, malformed JSON handling, successful authenticated scans, security headers, invalid domain rejection, and the loopback bind policy. Tests stub scan internals so CI does not contact external OSINT services or write real target data.
