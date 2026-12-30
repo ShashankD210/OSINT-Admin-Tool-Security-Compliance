@@ -7,7 +7,9 @@ Apply the following settings to the existing ruleset (or create a ruleset target
 1. Target branch: `main`.
 2. Enforcement: **Active**.
 3. Require a pull request before merging.
-4. Require the `Security gate` status check. It fails unless the complete Python 3.9–3.12 test matrix and the regular dependency audit both pass.
+4. Require both status checks:
+   - `Security gate` — the complete Python 3.9–3.12 test matrix and regular dependency audit must pass.
+   - `CodeQL` — GitHub's built-in CodeQL default-setup result. This check should block merging while unresolved alerts cause it to fail.
 5. Require branches to be up to date before merging.
 6. Keep deletion and non-fast-forward protections enabled.
 7. Require at least one approving review where repository collaboration permits it; dismiss stale approvals when new commits are pushed.
@@ -25,7 +27,7 @@ GitHub's built-in CodeQL default setup is already enabled for this repository. I
 
 ## Verify
 
-After saving, open the ruleset and confirm `Security gate` is listed. Open a test pull request and verify that merging is blocked until it passes. A workflow file alone does not enforce branch protection; this settings change is mandatory.
+After saving, open the ruleset and confirm both `Security gate` and `CodeQL` are listed. Open a test pull request and verify that merging is blocked until it passes. A workflow file alone does not enforce branch protection; this settings change is mandatory.
 
 ## Release policy
 
