@@ -40,6 +40,19 @@ It only queries public, passive data sources — it does **not** scan, port-prob
 | `HIBP_API_KEY` | Enables the Have I Been Pwned breach panel. Get a key at https://haveibeenpwned.com/API/Key |
 | `DASHBOARD_TOKEN` | Fixed token for the local web dashboard. If unset, a random token is generated on each `serve` run |
 
+## Security and local data hygiene
+
+- Domain inputs are normalized and validated before lookups; URLs, IP literals, ports, and paths are rejected.
+- The dashboard binds to `127.0.0.1` only. Do not expose it through an unauthenticated reverse proxy.
+- Scan reports and history can contain sensitive asset inventory. Keep them out of source control and protect local backups.
+- Generated reports, scan history, Python bytecode, and local environment files are excluded by `.gitignore`.
+
+Run the test suite with:
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
 ## Installation
 
 Clone or copy `osint_admin_tool.py` to your machine. No package install is required for basic usage:

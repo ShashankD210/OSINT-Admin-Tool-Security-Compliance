@@ -69,6 +69,8 @@ import datetime
 import http.server
 import json
 import os
+import re
+import hmac
 import secrets
 import socket
 import socketserver
@@ -82,6 +84,21 @@ from typing import Optional
 HIBP_API_KEY_ENV = "HIBP_API_KEY"
 DASHBOARD_TOKEN_ENV = "DASHBOARD_TOKEN"
 HISTORY_DIR = "osint_history"
+
+
+def validate_domain(domain: str) -> str:
+    """Normalize a DNS hostname and reject URLs, IPs, ports, and paths."""
+    value = (domain or "").strip().rstrip(".").lower()
+    if not value:
+        return ""
+    try:
+        value = value.encode("idna").decode("ascii")
+    except UnicodeError as exc:
+        raise ValueError("Invalid domain name.") from exc
+    pattern = r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}"
+    if len(value) > 253 or not re.fullmatch(pattern, value):
+        raise ValueError("Enter a valid fully qualified domain name (for example, example.com).")
+    return value
 
 
 # ----------------------------------------------------------------------
@@ -282,6 +299,8 @@ def diff_subdomains(previous: Optional[dict], current_subs: list) -> dict:
 # Compliance report export (Markdown, HTML, JSON, + optional PDF)
 # ----------------------------------------------------------------------
 def build_report_data(domain: str, email_domain: str) -> dict:
+    domain = validate_domain(domain)
+    email_domain = validate_domain(email_domain)
     now = datetime.datetime.now().isoformat(timespec="seconds")
     subdomain_result = get_subdomains(domain) if domain else {"subdomains": []}
     subs = subdomain_result.get("subdomains", [])
@@ -570,7 +589,7 @@ async function run(){
 def make_handler(token: str):
     class Handler(http.server.BaseHTTPRequestHandler):
         def _check_token(self, qs) -> bool:
-            return qs.get("token", [""])[0] == token
+            return hmac.compare_digest(qs.get("token", [""])[0], token)
 
         def do_GET(self):
             parsed = urllib.parse.urlparse(self.path)
@@ -586,15 +605,25 @@ def make_handler(token: str):
             if parsed.path == "/":
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Referrer-Policy", "no-referrer")
+                self.send_header("X-Content-Type-Options", "nosniff")
                 self.end_headers()
                 self.wfile.write(DASHBOARD_HTML.replace("__TOKEN__", token).encode("utf-8"))
             elif parsed.path == "/scan":
                 domain = qs.get("domain", [""])[0]
                 email_domain = qs.get("email_domain", [""])[0]
-                data = build_report_data(domain, email_domain)
-                report = render_markdown(data)
-                self.send_response(200)
+                try:
+                    data = build_report_data(domain, email_domain)
+                    report = render_markdown(data)
+                    status = 200
+                except ValueError as exc:
+                    report = str(exc)
+                    status = 400
+                self.send_response(status)
                 self.send_header("Content-Type", "text/plain; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
                 self.end_headers()
                 self.wfile.write(report.encode("utf-8"))
             else:
