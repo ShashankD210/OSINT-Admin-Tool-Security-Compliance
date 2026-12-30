@@ -151,8 +151,21 @@ def validate_domain(domain: str) -> str:
         value = value.encode("idna").decode("ascii")
     except UnicodeError as exc:
         raise ValueError("Invalid domain name.") from exc
-    pattern = r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}"
-    if len(value) > 253 or not re.fullmatch(pattern, value):
+    labels = value.split(".")
+    valid_labels = (
+        len(value) <= 253
+        and len(labels) >= 2
+        and all(
+            0 < len(label) <= 63
+            and label[0].isalnum()
+            and label[-1].isalnum()
+            and all(char.isalnum() or char == "-" for char in label)
+            for label in labels
+        )
+        and 2 <= len(labels[-1]) <= 63
+        and labels[-1].isalpha()
+    )
+    if not valid_labels:
         raise ValueError("Enter a valid fully qualified domain name (for example, example.com).")
     return value
 
