@@ -8,7 +8,7 @@ Apply the following settings to the existing ruleset (or create a ruleset target
 2. Enforcement: **Active**.
 3. Require a pull request before merging.
 4. Require both status checks:
-   - `Security gate` — the complete Python 3.9–3.12 test matrix and regular dependency audit must pass.
+   - `Security gate` — the Python 3.9–3.12 test matrix, regular dependency audit, and automatic Pillow-exception watch must pass.
    - `CodeQL` — GitHub's built-in CodeQL default-setup result. This check should block merging while unresolved alerts cause it to fail.
 5. Require branches to be up to date before merging.
 6. Keep deletion and non-fast-forward protections enabled.
@@ -17,7 +17,7 @@ Apply the following settings to the existing ruleset (or create a ruleset target
 
 ## Apply in GitHub
 
-Open **Settings → Rules → Rulesets → DGTS → Edit rules**. Under **Require status checks to pass**, add the exact check name `Security gate`, enable **Require branches to be up to date before merging**, and enable the pull-request review requirement. Then save the ruleset.
+Open **Settings → Rules → Rulesets → DGTS → Edit rules**. Under **Require status checks to pass**, add the exact check names `Security gate` and `CodeQL`, enable **Require branches to be up to date before merging**, and enable the pull-request review requirement. Then save the ruleset.
 
 If the existing ruleset editor does not offer required status checks, create a new active branch ruleset targeting `main` and configure the same controls. Avoid creating a second overlapping ruleset unless necessary.
 
