@@ -87,6 +87,7 @@ from typing import Optional
 
 HIBP_API_KEY_ENV = "HIBP_API_KEY"
 DASHBOARD_TOKEN_ENV = "DASHBOARD_TOKEN"
+DASHBOARD_BIND_HOST = "127.0.0.1"  # Keep the local dashboard off network interfaces.
 HISTORY_DIR = "osint_history"
 MAX_REQUEST_BODY_BYTES = 4096
 RATE_LIMIT_REQUESTS = 10
@@ -708,7 +709,7 @@ def serve(port: int = 8787):
         daemon_threads = True
 
     token = os.environ.get(DASHBOARD_TOKEN_ENV) or secrets.token_urlsafe(16)
-    with ReusableTCPServer(("127.0.0.1", port), make_handler(token)) as httpd:
+    with ReusableTCPServer((DASHBOARD_BIND_HOST, port), make_handler(token)) as httpd:
         print(f"OSINT admin dashboard running at http://127.0.0.1:{port}")
         print(f"Dashboard token (enter in the page; never put it in a URL): {token}")
         if not os.environ.get(DASHBOARD_TOKEN_ENV):
