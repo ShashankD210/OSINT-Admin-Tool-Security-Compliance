@@ -13,13 +13,13 @@ The regular CI audit currently ignores only `CVE-2026-137940`, a Pillow ImageMat
 - Re-check the upstream advisory and affected/fixed version range before every release. The upstream GitHub Advisory Database currently lists **no patched PyPI versions** for this CVE; do not infer that a downstream Linux distribution backport is a safe PyPI release. [GitHub advisory](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9).
 - Do not guess at a fixed version based on an unverified third-party claim. Confirm the fix in the upstream Pillow security advisory or release notes and verify the resolved dependency tree.
 - Remove `--ignore-vuln CVE-2026-137940` from `.github/workflows/security.yml` as soon as a verified safe dependency resolution is available.
-- The regular **Security checks** workflow runs a Pillow-exception watch on every push, pull request, and weekly schedule. It inspects pip-audit JSON and fails closed if the CVE is no longer reported, if pip-audit reports any fixed version, or if the audit output cannot be parsed. The normal `Security gate` includes this watch.
+- The regular **Security checks** workflow runs a Pillow-exception watch on every push, pull request, and weekly schedule. It inspects pip-audit JSON and fails closed if the CVE is no longer reported, if pip-audit reports any fixed version, or if the audit output cannot be parsed. The normal **Security gate** includes this watch.
 - The **Release dependency security gate** runs `pip-audit --strict -r requirements-optional.txt` with no ignored advisories. Run it manually against the release candidate before publishing. It will intentionally fail while the unresolved advisory remains, preventing a clean pre-release sign-off.
 - If the application ever begins processing untrusted images through Pillow, reassess this exception immediately and do not rely on the current non-use rationale.
 
 ## Static analysis
 
-GitHub's built-in CodeQL default setup is enabled. On the current `main` commit, both CodeQL analysis jobs (`Analyze (python)` and `Analyze (actions)`) completed successfully. A successful analysis status confirms that scanning completed; it **does not mean there are zero alerts** and should not be treated as an alert-free security gate.
+GitHub's built-in CodeQL default setup is enabled. The latest observed `main` run for commit `079c294e1233b9d709524ae0b2c17f70f66a0d8a` was still in progress at the time of this update; check the commit's status checks for its final result. Earlier successful CodeQL analyses confirm that scanning completed, but they **do not mean there are zero alerts** and should not be treated as an alert-free security gate.
 
 An earlier scan reported three high-severity alerts. Their current open/closed state could not be independently verified through the available GitHub integration. Review each finding in **Security → Code scanning**, resolve it where practical, or document an explicit risk acceptance with an owner and review date. Do not infer that an alert is fixed solely because a later scan succeeded.
 
