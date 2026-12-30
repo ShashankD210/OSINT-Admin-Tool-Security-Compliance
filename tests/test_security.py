@@ -56,7 +56,7 @@ class CronHintValidationTests(unittest.TestCase):
         self.assertEqual(validate_cron_schedule('0 6 * * 1'), '0 6 * * 1')
 
     def test_rejects_shell_syntax_and_invalid_field_count(self):
-        for schedule in ('0 6 * * 1; touch /tmp/pwned', '0 6 * *', '0 6 * * 1\\nwhoami'):
+        for schedule in ('0 6 * * 1; touch /tmp/pwned', '0 6 * *', '0 6 * * 1\nwhoami'):
             with self.subTest(schedule=schedule), self.assertRaises(ValueError):
                 validate_cron_schedule(schedule)
 
