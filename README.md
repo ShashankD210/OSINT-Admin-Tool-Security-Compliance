@@ -39,6 +39,26 @@ It only queries public, passive data sources — it does **not** scan, port-prob
 |----------|---------|
 | `HIBP_API_KEY` | Enables the Have I Been Pwned breach panel. Get a key at https://haveibeenpwned.com/API/Key |
 | `DASHBOARD_TOKEN` | Fixed token for the local web dashboard. If unset, a random token is generated on each `serve` run |
+| `OSINT_HISTORY_RETENTION_DAYS` | Number of days to retain local JSON scan history (default: `90`; `0` disables automatic pruning) |
+
+## Security and local data hygiene
+
+- Domain inputs are normalized and validated before lookups; URLs, IP literals, ports, and paths are rejected. Certificate Transparency results are filtered to the requested domain and its subdomains.
+- The dashboard bind address is fixed to `127.0.0.1` (loopback); there is no command-line option to expose it on a LAN or public interface. Scan requests use `X-Dashboard-Token` in a POST request header; tokens are never placed in URLs. Do not put it behind a public reverse proxy or tunnel.
+- Dashboard requests are limited to 10 per client IP per 60 seconds, and JSON scan requests are capped at 4 KiB. External Certificate Transparency and breach API responses have 2 MiB and 5 MiB read limits, respectively.
+- JSON audit events are written to stderr; credentials and request bodies are never logged.
+- This is a single-operator local tool, not a multi-user service. Keep it loopback-only and do not expose it on a shared network, reverse proxy, or tunnel. Before multi-user use, implement trusted identity, explicit roles, secure sessions, CSRF protections, and per-user audit trails.
+- JSON scan history is pruned after 90 days by default. Set `OSINT_HISTORY_RETENTION_DAYS` to change this, or `0` to disable pruning. Back up only to an access-controlled, encrypted location; apply the same retention policy to backups and test restores periodically.
+- Scan reports and history can contain sensitive asset inventory. Keep them out of source control and protect local backups.
+- Generated reports, scan history, Python bytecode, and local environment files are excluded by `.gitignore`.
+
+Security automation uses GitHub's already-enabled built-in CodeQL default setup for Python, a Python 3.9–3.12 test matrix, a dependency audit, and a weekly guard that detects when the temporary Pillow advisory exception can be removed. A separate strict release dependency audit has no advisory ignores. Before publishing a release, manually run the **Release dependency security gate** from the Actions tab; it must pass. See [dependency security notes](DEPENDENCY_SECURITY.md) and [required branch protection](.github/BRANCH_PROTECTION.md) for merge and release controls.
+
+Run the test suite with:
+
+```bash
+python3 -m unittest discover -s tests -v
+```
 
 ## Installation
 
@@ -89,8 +109,10 @@ python3 osint_admin_tool.py serve
 Then open:
 
 ```
-http://127.0.0.1:8787?token=<printed-on-startup-or-set-via-DASHBOARD_TOKEN>
+http://127.0.0.1:8787
 ```
+
+Paste the token printed by the server into the dashboard password field. It is sent only in the `X-Dashboard-Token` request header.
 
 ### Recurring scans (cron)
 
