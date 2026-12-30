@@ -3,7 +3,11 @@ import tempfile
 import unittest
 from unittest import mock
 
-from osint_admin_tool import (RateLimiter, diff_subdomains, filter_in_scope_subdomains, prune_history, validate_cron_schedule, validate_domain)
+import osint_admin_tool as app
+from osint_admin_tool import (
+    RateLimiter, diff_subdomains, filter_in_scope_subdomains,
+    prune_history, validate_cron_schedule, validate_domain,
+)
 
 
 class DomainValidationTests(unittest.TestCase):
@@ -25,6 +29,7 @@ class HistoryDiffTests(unittest.TestCase):
         previous = {'subdomains': ['old.example.com', 'keep.example.com']}
         current = ['keep.example.com', 'new.example.com']
         self.assertEqual(diff_subdomains(previous, current), {'new': ['new.example.com'], 'removed': ['old.example.com']})
+
 
 class RateLimitTests(unittest.TestCase):
     def test_allows_limit_then_blocks_until_window_expires(self):
@@ -51,6 +56,16 @@ class RetentionTests(unittest.TestCase):
             self.assertTrue(os.path.exists(recent))
             self.assertTrue(os.path.exists(other))
 
+    def test_invalid_retention_setting_falls_back_to_90_days(self):
+        for value in ("not-a-number", "-1"):
+            with self.subTest(value=value), mock.patch.dict(os.environ, {"OSINT_HISTORY_RETENTION_DAYS": value}):
+                self.assertEqual(app._configured_retention_days(), 90)
+
+    def test_zero_retention_disables_pruning(self):
+        with mock.patch.dict(os.environ, {"OSINT_HISTORY_RETENTION_DAYS": "0"}):
+            self.assertEqual(app._configured_retention_days(), 0)
+
+
 class CronHintValidationTests(unittest.TestCase):
     def test_accepts_standard_safe_cron_schedule(self):
         self.assertEqual(validate_cron_schedule('0 6 * * 1'), '0 6 * * 1')
@@ -60,10 +75,36 @@ class CronHintValidationTests(unittest.TestCase):
             with self.subTest(schedule=schedule), self.assertRaises(ValueError):
                 validate_cron_schedule(schedule)
 
+
 class CertificateScopeTests(unittest.TestCase):
     def test_only_keeps_exact_domain_and_subdomains(self):
         names = ['example.com', 'www.example.com.', 'api.dev.example.com', 'example.com.attacker.test', 'attacker.test', '*.example.com', 'bad..example.com']
         self.assertEqual(filter_in_scope_subdomains('example.com', names), ['api.dev.example.com', 'example.com', 'www.example.com'])
+
+    def test_crt_sh_response_size_is_bounded(self):
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.return_value = b"x" * (app.MAX_CT_RESPONSE_BYTES + 1)
+        with mock.patch("osint_admin_tool.urllib.request.urlopen", return_value=response):
+            result = app.get_subdomains("example.com")
+        self.assertIn("2 MiB safety limit", result["error"])
+
+    def test_crt_sh_unexpected_json_shape_is_rejected(self):
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.return_value = b'{"unexpected": true}'
+        with mock.patch("osint_admin_tool.urllib.request.urlopen", return_value=response):
+            result = app.get_subdomains("example.com")
+        self.assertIn("Unexpected", result["error"])
+
+
+class BreachResponseLimitTests(unittest.TestCase):
+    def test_hibp_response_size_is_bounded(self):
+        response = mock.MagicMock()
+        response.__enter__.return_value.read.return_value = b"x" * (app.MAX_HIBP_RESPONSE_BYTES + 1)
+        with mock.patch.dict(os.environ, {"HIBP_API_KEY": "test-key"}), mock.patch(
+            "osint_admin_tool.urllib.request.urlopen", return_value=response
+        ):
+            result = app.get_breach_info("example.com")
+        self.assertIn("5 MiB safety limit", result["error"])
 
 
 if __name__ == '__main__':
