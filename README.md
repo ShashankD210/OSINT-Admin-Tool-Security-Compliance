@@ -52,7 +52,7 @@ It only queries public, passive data sources — it does **not** scan, port-prob
 - Scan reports and history can contain sensitive asset inventory. Keep them out of source control and protect local backups.
 - Generated reports, scan history, Python bytecode, and local environment files are excluded by `.gitignore`.
 
-Security automation uses GitHub's already-enabled built-in CodeQL default setup for Python and a separate strict release dependency audit. Before publishing a release, manually run the **Release dependency security gate** from the Actions tab; it intentionally has no advisory ignores and must pass. See [dependency security notes](DEPENDENCY_SECURITY.md) and [required branch protection](.github/BRANCH_PROTECTION.md) for merge and release controls.
+Security automation uses GitHub's already-enabled built-in CodeQL default setup for Python, a Python 3.9–3.12 test matrix, a dependency audit, and a weekly guard that detects when the temporary Pillow advisory exception can be removed. A separate strict release dependency audit has no advisory ignores. Before publishing a release, manually run the **Release dependency security gate** from the Actions tab; it must pass. See [dependency security notes](DEPENDENCY_SECURITY.md) and [required branch protection](.github/BRANCH_PROTECTION.md) for merge and release controls.
 
 Run the test suite with:
 
