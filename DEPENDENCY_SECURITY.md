@@ -14,7 +14,7 @@ The regular CI audit currently ignores only `CVE-2026-137940`, a Pillow ImageMat
 
 ## Static analysis
 
-GitHub's built-in CodeQL default setup is already enabled and is producing CodeQL check results for pull requests. Do not add a second advanced CodeQL workflow while default setup is enabled: GitHub rejects SARIF uploads from the advanced workflow in that configuration. Review and triage CodeQL findings before merging; the current pull request scan has reported four high-severity alerts. Review them under **Security → Code scanning** and resolve or document each finding. If the repository later switches from default to advanced setup, disable default setup first and pin all action references to full commit SHAs.
+GitHub's built-in CodeQL default setup is already enabled and is producing CodeQL check results for pull requests. Do not add a second advanced CodeQL workflow while default setup is enabled: GitHub rejects SARIF uploads from the advanced workflow in that configuration. Review and triage CodeQL findings before merging; a previous pull request scan reported four high-severity alerts, including a polynomial-time regular-expression issue. The domain-validation regex has since been replaced with bounded label checks, and a fresh scan is running to confirm the remaining findings. Review all findings under **Security → Code scanning** and resolve them before merge. The branch protection guide requires the built-in `CodeQL` check as well as the `Security gate`. If the repository later switches from default to advanced setup, disable default setup first and pin all action references to full commit SHAs.
 
 ## CI supply-chain controls
 
