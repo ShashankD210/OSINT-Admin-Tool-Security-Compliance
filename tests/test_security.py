@@ -23,6 +23,17 @@ class DomainValidationTests(unittest.TestCase):
     def test_empty_domain_is_allowed_for_email_only_scans(self):
         self.assertEqual(validate_domain(''), '')
 
+    def test_domain_validation_uses_bounded_label_checks(self):
+        with mock.patch("osint_admin_tool.re.fullmatch", side_effect=AssertionError("regex must not be used")):
+            self.assertEqual(validate_domain("example.com"), "example.com")
+            with self.assertRaises(ValueError):
+                validate_domain(("0." * 120) + "0")
+
+    def test_enforces_dns_label_length_limits(self):
+        self.assertEqual(validate_domain(("a" * 63) + ".com"), ("a" * 63) + ".com")
+        with self.assertRaises(ValueError):
+            validate_domain(("a" * 64) + ".com")
+
 
 class HistoryDiffTests(unittest.TestCase):
     def test_reports_added_and_removed_subdomains(self):
