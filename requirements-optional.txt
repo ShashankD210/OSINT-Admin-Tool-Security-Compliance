@@ -1,4 +1,6 @@
 # Optional features; the core CLI/dashboard uses only the Python standard library.
 python-whois>=0.9.6
-dnspython>=2.6.1
+# Keep the floor compatible with Python 3.9; pip selects newer dnspython
+# releases on interpreters allowed by each release's Requires-Python metadata.
+dnspython>=2.7.0
 reportlab>=5.2.0
