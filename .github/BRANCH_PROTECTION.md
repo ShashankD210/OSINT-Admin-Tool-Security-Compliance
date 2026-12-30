@@ -7,22 +7,25 @@ Apply the following settings to the existing ruleset (or create a ruleset target
 1. Target branch: `main`.
 2. Enforcement: **Active**.
 3. Require a pull request before merging.
-4. Require these status checks:
-   - `Security gate` — unit-test matrix plus the regular dependency audit.
-   - `CodeQL analysis` — CodeQL security-extended analysis.
+4. Require the `Security gate` status check. It fails unless the complete Python 3.9–3.12 test matrix and the regular dependency audit both pass.
 5. Require branches to be up to date before merging.
 6. Keep deletion and non-fast-forward protections enabled.
-7. Do not add bypass actors for routine contributors. Keep administrator bypass disabled unless an explicitly documented emergency process requires it.
+7. Require at least one approving review where repository collaboration permits it; dismiss stale approvals when new commits are pushed.
+8. Do not add bypass actors for routine contributors. Keep administrator bypass disabled unless an explicitly documented emergency process requires it.
 
 ## Apply in GitHub
 
-Open **Settings → Rules → Rulesets → DGTS → Edit rules**. Under **Require status checks to pass**, add the two exact check names above, enable **Require branches to be up to date before merging**, then save the ruleset.
+Open **Settings → Rules → Rulesets → DGTS → Edit rules**. Under **Require status checks to pass**, add the exact check name `Security gate`, enable **Require branches to be up to date before merging**, and enable the pull-request review requirement. Then save the ruleset.
 
 If the existing ruleset editor does not offer required status checks, create a new active branch ruleset targeting `main` and configure the same controls. Avoid creating a second overlapping ruleset unless necessary.
 
+## Code scanning
+
+GitHub's built-in CodeQL default setup is already enabled for this repository. Its CodeQL check is visible on pull requests and has reported high-severity alerts for this PR. Do not add a second advanced CodeQL workflow unless the default setup is deliberately disabled first; GitHub rejects SARIF uploads when both setups are active. Review the open findings in **Security → Code scanning** before merging, resolve them where practical, and document any accepted residual risk.
+
 ## Verify
 
-After saving, open the ruleset and confirm the two checks are listed. Open a test pull request and verify that merging is blocked until both checks pass. A workflow file alone does not enforce branch protection; this settings change is mandatory.
+After saving, open the ruleset and confirm `Security gate` is listed. Open a test pull request and verify that merging is blocked until it passes. A workflow file alone does not enforce branch protection; this settings change is mandatory.
 
 ## Release policy
 
