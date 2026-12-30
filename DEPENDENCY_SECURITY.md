@@ -8,6 +8,10 @@ The current audit exception is limited to `CVE-2026-137940` in Pillow, pulled in
 
 GitHub Actions are pinned to full commit SHAs rather than mutable major-version tags. Dependabot checks these pinned action references weekly. The test matrix uses Ubuntu 24.04 because the GitHub-hosted Ubuntu 26.04 image did not provide the Python 3.9 runtime required by the declared compatibility matrix.
 
+## Workflow token permissions
+
+The security workflow denies all `GITHUB_TOKEN` permissions by default and grants `contents: read` only to jobs that check out repository content. Keep future jobs permission-free unless a documented task requires a specific additional permission; grant that permission only to the job that needs it.
+
 ## Dashboard security validation
 
 The test suite includes HTTP-level checks for authentication, request content type and size, malformed JSON handling, successful authenticated scans, and browser-facing security headers. These tests stub the scan implementation so CI does not contact external OSINT services or write real target data.
